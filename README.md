@@ -2,14 +2,14 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue.svg" alt="Python Version">
-  <img src="https://img.shields.io/github/license/ebanalyse/ebnerd-benchmark" alt="License">
+  <img src="https://img.shields.io/github/license/jppol-ai/ebnerd-benchmark" alt="License">
   <img src="https://img.shields.io/badge/framework-TensorFlow%20%7C%20PyTorch-orange" alt="Frameworks">
-  <img src="https://img.shields.io/github/stars/ebanalyse/ebnerd-benchmark?style=social" alt="GitHub Stars">
+  <img src="https://img.shields.io/github/stars/jppol-ai/ebnerd-benchmark?style=social" alt="GitHub Stars">
 </p>
 
 ## Contributor 
 <p align="center">
-<img src="https://contributors-img.web.app/image?repo=ebanalyse/ebnerd-benchmark" width="50" alt="Contributors"/>
+<img src="https://contributors-img.web.app/image?repo=jppol-ai/ebnerd-benchmark" width="50" alt="Contributors"/>
 </p>
 
 ## About
@@ -19,17 +19,81 @@ This repository serves as a **toolbox** for working with the **Ekstra Bladet New
 EB-NeRD is based on user behavior logs from **[Ekstra Bladet](https://ekstrabladet.dk/)**, a classical Danish newspaper published by **[JP/Politikens Media Group](https://jppol.dk/en/)** in Copenhagen. The dataset was created as part of the **[18th ACM Conference on Recommender Systems Challenge](https://recsys.acm.org/recsys24/challenge/)** (**RecSys'24 Challenge**).
 
 ## What You'll Find Here
-This repository provides:
+
 - **Starter notebooks** for descriptive data analysis, data preprocessing, and baseline modeling.
 - **Examples of established models** to kickstart experimentation.
-- **A step-by-step tutorial** for running a **CodaBench server locally**, which is required to evaluate models on the hidden test set.
+- **A [submission guide](#submit-to-the-eb-nerd-benchmark)** for evaluating rankings on the hidden test set.
+
+## Submit to the EB-NeRD Benchmark
+
+Upload a ZIP under **My Submissions** on [Codabench](https://www.codabench.org/competitions/2469/). Include exactly one file at the root of the ZIP, either `predictions.txt` or `predictions.bin`. Codabench handles scoring, so you don’t need Docker or a local worker.
+
+### Prepare your rankings
+
+Keep all **13,536,710 rows** of `ebnerd_testset` in their original order, including repeated IDs. Rank every candidate from 1 (best) to N without ties, keeping the original article order. For the final 200,000 rows with impression ID `0`, rank all 250 candidates.
+
+To see the expected text format, [download an example ZIP with randomly shuffled rankings (230 MB)](https://ebnerd-dataset.s3.eu-west-1.amazonaws.com/predictions_large_random.zip).
+
+Use the [Python helpers](src/ebrec/utils/_python.py) to turn your model scores into ranks, then choose **one** option below. Both formats produce identical scores.
+
+```python
+from ebrec.utils._python import rank_predictions_by_score, write_submission_file
+
+ranks = (rank_predictions_by_score(scores) for scores in scores_by_impression)
+```
+
+#### Option 1 · Text (`predictions.txt`)
+
+Use the default format for a human-readable file. For example, scores of `[0.2, 0.1, 0.3]` for impression 123 produce `123 [2,3,1]`.
+
+```python
+write_submission_file(impression_ids, ranks)
+```
+
+Upload `predictions.zip`.
+
+#### Option 2 · Compact binary (`predictions.bin`, v2)
+
+Choose this for smaller uploads. The compact ZIP was **about 58% smaller** than the text ZIP in our example. Savings vary by model.
+
+```python
+write_submission_file(impression_ids, ranks, format="compact")
+```
+
+Upload `predictions-compact.zip`. If you already have a text ZIP, you can [convert it](src/ebrec/utils/_compact.py) from the repository root without rerunning your model.
+
+```sh
+python3 src/ebrec/utils/_compact.py predictions.zip predictions-compact.zip
+```
+
+<details>
+<summary><strong>View and download results</strong></summary>
+
+V2 includes an improved dashboard. Open **Detailed Results** and select **Download all results** to save `ebnerd-results.zip`.
+
+| File | Contents |
+|---|---|
+| `ranking.csv` | Full test and historical 50% sample scores |
+| `daily.csv` | Ranking scores by day |
+| `beyond_accuracy.csv` | Top 5, top 10 and baseline metrics |
+| `categories.csv` | Danish categories and English groups |
+| `sentiment.csv` | Sentiment shares |
+| `topics.csv` | Topic shares |
+| `user_groups.csv` | Scores and coverage by user group |
+| `results.json` | All results, category mappings and notes |
+
+</details>
+
+### Need help?
+
+Check the scoring logs for failed submissions. If the shared queue stalls, contact the organizers with your submission ID. During extended outages or congestion, they can route submissions to a [private queue with a remote worker](codabench/README.md).
 
 ## 🔗 Useful Links
 
 | Resource | Description |
 |----------|-------------|
 | **[recsys.eb.dk](https://recsys.eb.dk/)** | Main dataset website with detailed documentation |
-| **[CodaBench Setup Guide](https://github.com/ebanalyse/ebnerd-benchmark/tree/main/codabench)** | Local evaluation server setup instructions |
+| **[Submission guide](#submit-to-the-eb-nerd-benchmark)** | Prepare your predictions, upload the ZIP and interpret the report |
 | **[RecSys'24 Challenge](https://recsys.acm.org/recsys24/challenge/)** | Original competition page |
 
 ## ℹ️ Dataset Information
@@ -58,7 +122,7 @@ Want to jump right in? Here's a 5-minute setup:
 
 ```bash
 # 1. Clone and install
-git clone https://github.com/ebanalyse/ebnerd-benchmark.git
+git clone https://github.com/jppol-ai/ebnerd-benchmark.git
 cd ebnerd-benchmark
 pip install .
 
@@ -90,7 +154,7 @@ conda create -n <environment_name> python=3.11
 conda activate <environment_name>
 
 # 2. Clone this repo within VSCode or using command line:
-git clone https://github.com/ebanalyse/ebnerd-benchmark.git
+git clone https://github.com/jppol-ai/ebnerd-benchmark.git
 cd ebnerd-benchmark
 
 # 3. Install the core ebrec package to the environment:
@@ -137,11 +201,11 @@ We have implemented several state-of-the-art **news recommender systems** to get
 
 | Model | Description | Notebook | Example |
 |-------|-------------|----------|---------|
-| [**NRMS**](https://aclanthology.org/D19-1671/) | Neural News Recommendation with Multi-Head Self-Attention | [📓 Notebook](https://github.com/ebanalyse/ebnerd-benchmark/blob/main/examples/quick_start/nrms_ebnerd.ipynb) | [🔗 Code](https://github.com/ebanalyse/ebnerd-benchmark/blob/main/examples/quick_start/nrms_dummy.py) |
-| [**LSTUR**](https://aclanthology.org/P19-1033/) | Long- and Short-term User Representations for news recommendation | - | [🔗 Code](https://github.com/ebanalyse/ebnerd-benchmark/blob/main/examples/quick_start/lstur_dummy.py) |
-| [**NPA**](https://arxiv.org/abs/1907.05559) | Neural News Recommendation with Personalized Attention | - | [🔗 Code](https://github.com/ebanalyse/ebnerd-benchmark/blob/main/examples/quick_start/npa_dummy.py) |
-| [**NAML**](https://arxiv.org/abs/1907.05576) | Neural News Recommendation with Attentive Multi-View Learning | - | [🔗 Code](https://github.com/ebanalyse/ebnerd-benchmark/blob/main/examples/quick_start/naml_dummy.py) |
-| **NRMSDocVec** | NRMS variant using pre-trained document embeddings | - | [🔗 Code](https://github.com/ebanalyse/ebnerd-benchmark/blob/main/examples/quick_start/nrms_docvec_dummy.py) |
+| [**NRMS**](https://aclanthology.org/D19-1671/) | Neural News Recommendation with Multi-Head Self-Attention | [📓 Notebook](https://github.com/jppol-ai/ebnerd-benchmark/blob/main/examples/quick_start/nrms_ebnerd.ipynb) | [🔗 Code](https://github.com/jppol-ai/ebnerd-benchmark/blob/main/examples/quick_start/nrms_dummy.py) |
+| [**LSTUR**](https://aclanthology.org/P19-1033/) | Long- and Short-term User Representations for news recommendation | - | [🔗 Code](https://github.com/jppol-ai/ebnerd-benchmark/blob/main/examples/quick_start/lstur_dummy.py) |
+| [**NPA**](https://arxiv.org/abs/1907.05559) | Neural News Recommendation with Personalized Attention | - | [🔗 Code](https://github.com/jppol-ai/ebnerd-benchmark/blob/main/examples/quick_start/npa_dummy.py) |
+| [**NAML**](https://arxiv.org/abs/1907.05576) | Neural News Recommendation with Attentive Multi-View Learning | - | [🔗 Code](https://github.com/jppol-ai/ebnerd-benchmark/blob/main/examples/quick_start/naml_dummy.py) |
+| **NRMSDocVec** | NRMS variant using pre-trained document embeddings | - | [🔗 Code](https://github.com/jppol-ai/ebnerd-benchmark/blob/main/examples/quick_start/nrms_docvec_dummy.py) |
 
 The implementations of **NRMS**, **LSTUR**, **NPA**, and **NAML** are adapted from the excellent [**recommenders**](https://github.com/recommenders-team/recommenders) repository, with all non-model-related code removed for simplicity. 
 **NRMSDocVec** is our variation of **NRMS** where the *NewsEncoder* is initialized with **document embeddings** (i.e., article embeddings generated from a pretrained language model), rather than learning embeddings solely from scratch.
@@ -152,8 +216,8 @@ The implementations of **NRMS**, **LSTUR**, **NPA**, and **NAML** are adapted fr
 
 To help you get started, we have created a set of **introductory notebooks** designed for quick experimentation, including:
 
-- [**ebnerd_descriptive_analysis**](https://github.com/ebanalyse/ebnerd-benchmark/blob/main/examples/datasets/ebnerd_descriptive_analysis.ipynb): Basic descriptive analysis of EB-NeRD.
-- [**ebnerd_overview**](https://github.com/ebanalyse/ebnerd-benchmark/blob/main/examples/datasets/ebnerd_overview.ipynb): Demonstrates how to join user histories and create binary labels.
+- [**ebnerd_descriptive_analysis**](https://github.com/jppol-ai/ebnerd-benchmark/blob/main/examples/datasets/ebnerd_descriptive_analysis.ipynb): Basic descriptive analysis of EB-NeRD.
+- [**ebnerd_overview**](https://github.com/jppol-ai/ebnerd-benchmark/blob/main/examples/datasets/ebnerd_overview.ipynb): Demonstrates how to join user histories and create binary labels.
 
 *Note: These notebooks were developed on macOS. Small adjustments may be required for other operating systems.*
 
@@ -168,9 +232,9 @@ Activate your environment:
 conda activate <environment_name>
 ```
 
-## [NRMSModel](https://github.com/ebanalyse/ebnerd-benchmark/blob/main/src/ebrec/models/newsrec/nrms.py) 
+## [NRMSModel](https://github.com/jppol-ai/ebnerd-benchmark/blob/main/src/ebrec/models/newsrec/nrms.py)
 ```bash
-python examples/reproducibility_scripts/ebnerd_nrms.py
+python examples/reproducibility_scripts/ebnerd_nrms.py \
   --datasplit ebnerd_small \
   --epochs 5 \
   --bs_train 32 \
@@ -191,7 +255,7 @@ python examples/reproducibility_scripts/ebnerd_nrms.py
 tensorboard --logdir=ebnerd_predictions/runs
 ```
 
-### [NRMSDocVec](https://github.com/ebanalyse/ebnerd-benchmark/blob/main/src/ebrec/models/newsrec/nrms_docvec.py) 
+### [NRMSDocVec](https://github.com/jppol-ai/ebnerd-benchmark/blob/main/src/ebrec/models/newsrec/nrms_docvec.py)
 
 ```bash
 python examples/reproducibility_scripts/ebnerd_nrms_docvec.py \
@@ -245,7 +309,7 @@ python -c "import tensorflow as tf; print(tf.config.list_physical_devices('GPU')
 
 ### Getting Help
 
-- 📫 **Issues**: [GitHub Issues](https://github.com/ebanalyse/ebnerd-benchmark/issues)
+- 📫 **Issues**: [GitHub Issues](https://github.com/jppol-ai/ebnerd-benchmark/issues)
 
 ---
 

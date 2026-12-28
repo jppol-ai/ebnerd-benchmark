@@ -65,22 +65,31 @@ def write_submission_file(
     path: Path = Path("predictions.txt"),
     rm_file: bool = True,
     filename_zip: str = None,
+    *,
+    format: str = "text",
 ) -> None:
     """
-    We align the submission file similar to MIND-format for users who are familar.
+    Write an EB-NeRD submission and zip it. Each row of prediction_scores
+    must contain one-based ranks in candidate order. Pass format="compact"
+    for the complete test set to create predictions-compact.zip with predictions.bin.
+    The default text ZIP and any existing predictions.txt are preserved in compact mode.
 
-    Reference:
-        https://github.com/recommenders-team/recommenders/blob/main/examples/00_quick_start/nrms_MIND.ipynb
-
-    Example:
     >>> impression_ids = [237, 291, 320]
-    >>> prediction_scores = [[0.2, 0.1, 0.3], [0.1, 0.2], [0.4, 0.2, 0.1, 0.3]]
-    >>> write_submission_file(impression_ids, prediction_scores, path="predictions.txt", rm_file=False)
-    ## Output file:
-        237 [0.2,0.1,0.3]
-        291 [0.1,0.2]
-        320 [0.4,0.2,0.1,0.3]
+    >>> ranks = [[2, 3, 1], [2, 1], [1, 3, 4, 2]]
+    >>> write_submission_file(impression_ids, ranks, rm_file=False)
+    Zipping predictions.txt to predictions.zip
+    >>> print(Path("predictions.txt").read_text().strip())
+    237 [2,3,1]
+    291 [2,1]
+    320 [1,3,4,2]
     """
+    if format == "compact":
+        from ._compact import write_compact_submission
+
+        write_compact_submission(impression_ids, prediction_scores, path, rm_file, filename_zip)
+        return
+    if format != "text":
+        raise ValueError("format must be 'text' or 'compact'")
     path = Path(path)
     with open(path, "w") as f:
         for impr_index, preds in tqdm(zip(impression_ids, prediction_scores)):
@@ -92,14 +101,12 @@ def write_submission_file(
 
 def read_submission_file(path: Path) -> tuple[int, any]:
     """
-    >>> impression_ids = [237, 291, 320]
-    >>> prediction_scores = [[0.2, 0.1, 0.3], [0.1, 0.2], [0.4, 0.2, 0.1, 0.3]]
-    >>> write_submission_file(impression_ids, prediction_scores, path="predictions.txt", rm_file=False)
+    Read impression IDs and the corresponding lists of ranks in file order.
+
+    >>> write_submission_file([237, 291], [[2, 3, 1], [2, 1]], rm_file=False)
+    Zipping predictions.txt to predictions.zip
     >>> read_submission_file("predictions.txt")
-        (
-            [237, 291, 320],
-            [[0.2, 0.1, 0.3], [0.1, 0.2], [0.4, 0.2, 0.1, 0.3]]
-        )
+    ([237, 291], [[2, 3, 1], [2, 1]])
     """
     # Read and parse the file
     impression_ids = []
@@ -124,7 +131,7 @@ def zip_submission_file(
     Args:
         path (Path): The directory path where the file to be zipped and the resulting zip file will be located.
         filename_input (str, optional): The name of the file to be compressed. Defaults to the path.name.
-        filename_zip (str, optional): The name of the output ZIP file. Defaults to "prediction.zip".
+        filename_zip (str, optional): The name of the output ZIP file. Defaults to the input path with a ".zip" suffix.
         verbose (bool, optional): If set to True, the function will print the process details. Defaults to True.
         rm_file (bool, optional): If set to True, the original file will be removed after compression. Defaults to True.
 

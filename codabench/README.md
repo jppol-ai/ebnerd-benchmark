@@ -1,129 +1,76 @@
-# Running the RecSys'24 Challenge on Codabench with Docker
+# Private queues and remote workers
 
-The **RecSys'24 Challenge** was hosted on [Codabench](https://www.codabench.org/) (huge shoutout to their team!). Each submission during the challenge was evaluated using a **hidden test set** on compute workers. These workers were hosted on virtual machines provided by [Ekstra Bladet](https://ekstrabladet.dk/) and [JP/Politikens Media Group](https://jppol.dk/en/).
+**Submitting predictions?** Follow the [submission guide](../README.md#submit-to-the-eb-nerd-benchmark). Hosted scoring requires no worker setup.
 
-**Competition site:** [www.codabench.org/competitions/2469](https://www.codabench.org/competitions/2469/)
+EB-NeRD uses the default Codabench queue. To host a private worker, [contact the organizers](mailto:johannes-kruse@hotmail.com) for the queue’s `BROKER_URL`. They must route submissions to that queue before your worker can receive jobs.
 
-Now that the challenge has concluded, the original virtual machines are no longer active. However, **you can reproduce the setup on your own machine**—whether it’s a physical computer or a cloud-based VM. You can even add multiple compute workers to a queue to process submissions simultaneously.
+## Before you start
 
----
+Install [Docker](https://docs.docker.com/get-started/get-docker/) on a dedicated host. The worker needs access to the Docker socket and can process other submissions assigned to the same queue.
 
-## Before You Begin
+From the repository root, open the worker configuration.
 
-We **highly recommend reading the official Codabench documentation** for detailed instructions:
-
-- **[Compute Worker Management Setup](https://github.com/codalab/codabench/wiki/Compute-Worker-Management---Setup#setup-compute-worker)**  
-- Got to the tab **[Submission Guidelines](https://www.codabench.org/competitions/2469/)**  
-
-The instructions below outline **how we ran it during the challenge** using **Docker**.
-
-Please ensure your current working directory is:
-```bash
+```sh
 cd codabench
-```
-We are running the compute workers on a **Linux operating system** on a the AWS `t3.xlarge`.
-
-Once the Docker container is running, your submission will be evaluated. **Important**: Remember to follow the submission guidelines strictly.
-
-The evaluation process can take several hours (e.g., 4–5 hours). Keep an eye on your worker, as technical issues can occur and you may need to reset it. You can view error logs directly on Codabench:
-`Submissions => LOGS => Scoring Logs`, this is extremely useful for debugging.
-
----
-
-# Step-by-Step Setup
-
-## 1. Install Docker
-
-Run the following commands to install Docker and ensure your user is added to the Docker group:
-
-```bash
-curl https://get.docker.com | sudo sh
-sudo usermod -aG docker $USER
-```
-Log in to the new docker group:
-```bash
-newgrp docker
+nano .env
 ```
 
-## 2. Pull the Codabench Compute Worker Image
-```bash
-docker pull codalab/competitions-v2-compute-worker:cpu1.1
+Paste the URL after `BROKER_URL=` and save. Leave the other settings unchanged. The URL contains credentials. Keep it private and never commit the filled-in file. Git tracks `.env`, so clear the URL before staging changes.
+
+## Option 1 · Use `workers.sh` (recommended)
+
+The [worker script](workers.sh) loads `.env` automatically. Start one worker and follow its logs.
+
+```sh
+./workers.sh start
+./workers.sh logs 1
 ```
 
-## 3. Start a CPU Worker
-We ran using CPU workers. You will need an `.env` file containing the `BROKER_URL` required to connect to the challenge.
+When the logs show `ready`, press **Ctrl+C** to exit the log view. The worker keeps running. Ask the organizers to confirm that a test submission reaches it.
 
-## 4. Run the Docker Container
-```bash
-docker run \
-    -v /codabench:/codabench \
-    -v /var/run/docker.sock:/var/run/docker.sock \
-    -d \
+Wait for active jobs to finish before stopping, restarting or updating a worker.
+
+| Command | Purpose |
+|---|---|
+| `./workers.sh status` | List managed workers. |
+| `./workers.sh start 3` | Start workers 1 through 3, skipping any already running. |
+| `./workers.sh logs 1` | Follow the logs for worker 1. |
+| `./workers.sh stop 1` | Stop worker 1. Omit the number to stop all managed workers. |
+| `./workers.sh restart 1` | Restart worker 1 with its existing settings. |
+| `./workers.sh update` | Pull the latest image and recreate all managed workers using the current `.env`. Stopped workers stay stopped. |
+
+After changing `BROKER_URL` in `.env`, run `./workers.sh update` from `codabench/` to apply it.
+
+## Option 2 · Run Docker manually
+
+Run the following commands from `codabench/` to start one worker using the same `.env` file.
+
+```sh
+worker_dir="$HOME/codabench-worker-data/ebnerd"
+mkdir -p "$worker_dir"
+
+docker run -d --name ebnerd-worker \
     --env-file .env \
-    --name compute_worker \
-    --restart unless-stopped \
-    --log-opt max-size=50m \
-    --log-opt max-file=3 \
-    codalab/competitions-v2-compute-worker:cpu1.1
-```
-
-## 5. Check Logs and Running Jobs
-To view logs:
-```bash
-docker logs -f compute_worker
-```
-
-To check running jobs:
-```bash
-docker ps
-```
-
-## 6. Update the Docker Image
-```bash
-docker stop compute_worker
-docker rm compute_worker
-docker pull codalab/competitions-v2-compute-worker:cpu1.1 
-docker run \
-    -v /codabench:/codabench \
+    -e HOST_DIRECTORY="$worker_dir" \
+    -v "$worker_dir:/codabench" \
+    -v "$worker_dir:$worker_dir" \
     -v /var/run/docker.sock:/var/run/docker.sock \
-    -d \
-    --env-file .env \
-    --name compute_worker \
     --restart unless-stopped \
-    --log-opt max-size=50m \
-    --log-opt max-file=3 \
-    codalab/competitions-v2-compute-worker:cpu1.1
-```
-## 7. Running Multiple Workers
-To add additional workers, simply change the container name (e.g., compute_worker_1):
-```bash
-docker stop compute_worker_1
-docker rm compute_worker_1
-docker pull codalab/competitions-v2-compute-worker:cpu1.1
-docker run \
-    -v /codabench:/codabench \
-    -v /var/run/docker.sock:/var/run/docker.sock \
-    -d \
-    --env-file .env \
-    --name compute_worker_1 \
-    --restart unless-stopped \
-    --log-opt max-size=50m \
-    --log-opt max-file=3 \
-    codalab/competitions-v2-compute-worker:cpu1.1
-```
-For convenience, we have also included a script (`codabench_docker.sh`) that starts **3 workers automatically**.  
-You can run it with:
+    --log-opt max-size=50m --log-opt max-file=3 \
+    codalab/codabench-compute-worker:latest
 
-```bash
-source codabench_docker.sh
+docker logs -f ebnerd-worker
 ```
 
-# Issues
-As [Codabench](https://www.codabench.org/) is constantly evolving, we have experienced issues, such as remote worker connections being dropped or temporary updates on the site affecting our competition. We recommend reaching out and creating a [Git issue](https://github.com/codalab/codabench/issues) if you identify something unusual in your logs. The Codabench team has always been extremely helpful, and we have always managed to find a solution. Examples include:
-[#1951](https://github.com/codalab/codabench/issues/1951),
-[#1677](https://github.com/codalab/codabench/issues/1677),
-[#1471](https://github.com/codalab/codabench/issues/1471),
-[#1469](https://github.com/codalab/codabench/issues/1469),
-[#1455](https://github.com/codalab/codabench/issues/1455), and
-[#1369](https://github.com/codalab/codabench/issues/1369)
+When the logs show `ready`, press **Ctrl+C** to exit the log view. The worker keeps running. Ask the organizers to confirm that a test submission reaches the worker.
 
+| Command | Purpose |
+|---|---|
+| `docker ps -a --filter name=ebnerd-worker` | Check the worker’s status. |
+| `docker logs -f ebnerd-worker` | Follow the logs. |
+| `docker stop ebnerd-worker` | Stop the worker after active jobs finish. |
+| `docker start ebnerd-worker` | Start the existing worker again. |
+
+After changing `BROKER_URL` in `.env`, wait for active jobs to finish. Stop the worker, run `docker rm ebnerd-worker` and repeat the startup commands to load the new settings.
+
+See Codabench’s [worker setup guide](https://docs.codabench.org/latest/Organizers/Running_a_benchmark/Compute-Worker-Management---Setup/) and [queue routing overview](https://docs.codabench.org/latest/Developers_and_Administrators/Platform-Architecture/) for more details.
