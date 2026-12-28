@@ -22,22 +22,78 @@ EB-NeRD is based on user behavior logs from **[Ekstra Bladet](https://ekstrablad
 
 - **Starter notebooks** for descriptive data analysis, data preprocessing, and baseline modeling.
 - **Examples of established models** to kickstart experimentation.
-- **A [submission guide](codabench/README.md)** for evaluating rankings on the hidden test set.
+- **A [submission guide](#submit-to-the-eb-nerd-benchmark)** for evaluating rankings on the hidden test set.
 
-## Evaluate your model on EB-NeRD
+## Submit to the EB-NeRD Benchmark
 
-Evaluate your submission on the official hidden EB-NeRD test set. **Benchmark v2** runs on Codabench’s default queue, so you can submit without installing Docker or running your own worker.
+Upload a ZIP under **My Submissions** on [Codabench](https://www.codabench.org/competitions/2469/). Include exactly one file at the root of the ZIP, either `predictions.txt` or `predictions.bin`. Codabench handles scoring, so you don’t need Docker or a local worker.
 
-Upload a ZIP to the [EB-NeRD Benchmark on Codabench](https://www.codabench.org/competitions/2469/) with one file at the archive root. Choose `predictions.txt` (default) or `predictions.bin` (compact). Both formats produce the same scores.
+### Prepare your rankings
 
-The [submission guide](codabench/README.md) explains how to prepare your ZIP, read the report and get help if your submission is delayed.
+Keep all **13,536,710 rows** of `ebnerd_testset` in their original order, including repeated IDs. Rank every candidate from 1 (best) to N without ties, keeping the original article order. For the final 200,000 rows with impression ID `0`, rank all 250 candidates.
+
+To see the expected text format, [download an example ZIP with randomly shuffled rankings (230 MB)](https://ebnerd-dataset.s3.eu-west-1.amazonaws.com/predictions_large_random.zip).
+
+Use the [Python helpers](src/ebrec/utils/_python.py) to turn your model scores into ranks, then choose **one** option below. Both formats produce identical scores.
+
+```python
+from ebrec.utils._python import rank_predictions_by_score, write_submission_file
+
+ranks = (rank_predictions_by_score(scores) for scores in scores_by_impression)
+```
+
+#### Option 1 · Text (`predictions.txt`)
+
+Use the default format for a human-readable file. For example, scores of `[0.2, 0.1, 0.3]` for impression 123 produce `123 [2,3,1]`.
+
+```python
+write_submission_file(impression_ids, ranks)
+```
+
+Upload `predictions.zip`.
+
+#### Option 2 · Compact binary (`predictions.bin`, v2)
+
+Choose this for smaller uploads. The compact ZIP was **about 58% smaller** than the text ZIP in our example. Savings vary by model.
+
+```python
+write_submission_file(impression_ids, ranks, format="compact")
+```
+
+Upload `predictions-compact.zip`. If you already have a text ZIP, you can [convert it](src/ebrec/utils/_compact.py) from the repository root without rerunning your model.
+
+```sh
+python3 src/ebrec/utils/_compact.py predictions.zip predictions-compact.zip
+```
+
+<details>
+<summary><strong>View and download results</strong></summary>
+
+V2 includes an improved dashboard. Open **Detailed Results** and select **Download all results** to save `ebnerd-results.zip`.
+
+| File | Contents |
+|---|---|
+| `ranking.csv` | Full test and historical 50% sample scores |
+| `daily.csv` | Ranking scores by day |
+| `beyond_accuracy.csv` | Top 5, top 10 and baseline metrics |
+| `categories.csv` | Danish categories and English groups |
+| `sentiment.csv` | Sentiment shares |
+| `topics.csv` | Topic shares |
+| `user_groups.csv` | Scores and coverage by user group |
+| `results.json` | All results, category mappings and notes |
+
+</details>
+
+### Need help?
+
+Check the scoring logs for failed submissions. If the shared queue stalls, contact the organizers with your submission ID. During extended outages or congestion, they can route submissions to a [private queue with a remote worker](codabench/README.md).
 
 ## 🔗 Useful Links
 
 | Resource | Description |
 |----------|-------------|
 | **[recsys.eb.dk](https://recsys.eb.dk/)** | Main dataset website with detailed documentation |
-| **[Submission guide](codabench/README.md)** | Prepare your predictions, upload the ZIP and interpret the report |
+| **[Submission guide](#submit-to-the-eb-nerd-benchmark)** | Prepare your predictions, upload the ZIP and interpret the report |
 | **[RecSys'24 Challenge](https://recsys.acm.org/recsys24/challenge/)** | Original competition page |
 
 ## ℹ️ Dataset Information
