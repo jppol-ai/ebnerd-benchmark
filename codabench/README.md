@@ -2,19 +2,20 @@
 
 **Submitting predictions?** Follow the [submission guide](../README.md#submit-to-the-eb-nerd-benchmark). Hosted scoring requires no worker setup.
 
-EB-NeRD currently uses Codabench’s default queue. If delays persist and you’d like to host a worker, contact the organizers first. They’ll need to route submissions to the queue your worker listens to.
-
-The organizers provide `codabench/.env` with the queue’s `BROKER_URL`. Once they confirm that routing is active and your copy is up to date, use the file as provided.
+EB-NeRD uses the default Codabench queue. To host a private worker, [contact the organizers](mailto:johannes-kruse@hotmail.com) for the queue’s `BROKER_URL`. They must route submissions to that queue before your worker can receive jobs.
 
 ## Before you start
 
 Install [Docker](https://docs.docker.com/get-started/get-docker/) on a dedicated host. The worker needs access to the Docker socket and can process other submissions assigned to the same queue.
 
-From the repository root, enter the worker directory and choose one of the options below.
+From the repository root, open the worker configuration.
 
 ```sh
 cd codabench
+nano .env
 ```
+
+Paste the URL after `BROKER_URL=` and save. Leave the other settings unchanged. The URL contains credentials. Keep it private and never commit the filled-in file. Git tracks `.env`, so clear the URL before staging changes.
 
 ## Option 1 · Use `workers.sh` (recommended)
 
@@ -38,7 +39,7 @@ Wait for active jobs to finish before stopping, restarting or updating a worker.
 | `./workers.sh restart 1` | Restart worker 1 with its existing settings. |
 | `./workers.sh update` | Pull the latest image and recreate all managed workers using the current `.env`. Stopped workers stay stopped. |
 
-When the organizers provide an updated `.env`, run `./workers.sh update` from `codabench/` to apply it.
+After changing `BROKER_URL` in `.env`, run `./workers.sh update` from `codabench/` to apply it.
 
 ## Option 2 · Run Docker manually
 
@@ -70,6 +71,6 @@ When the logs show `ready`, press **Ctrl+C** to exit the log view. The worker ke
 | `docker stop ebnerd-worker` | Stop the worker after active jobs finish. |
 | `docker start ebnerd-worker` | Start the existing worker again. |
 
-When the organizers provide an updated `.env`, wait for active jobs to finish. Stop the worker, run `docker rm ebnerd-worker` and repeat the startup commands to load the new settings.
+After changing `BROKER_URL` in `.env`, wait for active jobs to finish. Stop the worker, run `docker rm ebnerd-worker` and repeat the startup commands to load the new settings.
 
 See Codabench’s [worker setup guide](https://docs.codabench.org/latest/Organizers/Running_a_benchmark/Compute-Worker-Management---Setup/) and [queue routing overview](https://docs.codabench.org/latest/Developers_and_Administrators/Platform-Architecture/) for more details.

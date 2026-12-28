@@ -1,3 +1,10 @@
+#!/usr/bin/env bash
+# Legacy entry point. Check configuration before stopping existing workers.
+if [[ ! -r .env ]] || ! grep -Eq '^BROKER_URL=[^[:space:]]+$' .env; then
+    echo "Ask the organizers for BROKER_URL and set it in codabench/.env before running a worker." >&2
+    return 1 2>/dev/null || exit 1
+fi
+
 # docker logs -f compute_worker
 # docker logs -f compute_worker_1
 # docker logs -f compute_worker_2

@@ -23,6 +23,13 @@ case "$action" in
     *) usage >&2; exit 2 ;;
 esac
 
+if [[ $action == start || $action == update || $action == restart ]]; then
+    if [[ ! -r .env ]] || ! grep -Eq '^BROKER_URL=[^[:space:]]+$' .env; then
+        echo "Ask the organizers for BROKER_URL and set it in codabench/.env before running a worker." >&2
+        exit 1
+    fi
+fi
+
 create_worker() {
     local name=$1 dir="$HOME/codabench-worker-data/$1"
     mkdir -p "$dir"
@@ -44,10 +51,6 @@ if [[ $action == logs || ( $action != start && $# == 2 ) ]]; then
     grep -Fxq "$name" <<< "$workers" || { echo "No managed worker $number" >&2; exit 1; }
     if [[ $action == logs ]]; then exec docker logs -f "$name"; fi
     workers=$name
-fi
-
-if [[ $action == start || $action == update ]]; then
-    grep -q '^BROKER_URL=.' .env || { echo "Missing BROKER_URL in .env" >&2; exit 1; }
 fi
 
 if [[ $action == start ]]; then
